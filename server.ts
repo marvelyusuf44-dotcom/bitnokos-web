@@ -39,6 +39,7 @@ import {
   notifyChannelDepositCompleted,
   notifyChannelOrderCompleted,
   sendTelegramTest,
+  startTelegramCallbackPolling,
 } from './server/telegram.ts';
 import type { OrderStatus, TicketStatus } from './server/types.ts';
 
@@ -2224,12 +2225,140 @@ async function startServer() {
     });
   }
 
+  const stopTelegramPolling = startTelegramCallbackPolling({
+    getSettings: () => loadStore().settings,
+    onApproveDeposit: (orderId) => {
+      const store = loadStore();
+      const deposit = store.deposits.find((d) => d.orderId === orderId);
+      if (!deposit) {
+        return { ok: false, message: 'Transaksi deposit tidak ditemukan.', alert: true };
+      }
+      if (deposit.provider !== 'manual') {
+        return { ok: false, message: 'Deposit otomatis hanya diverifikasi sistem.', alert: true };
+      }
+      if (deposit.status === 'cancelled') {
+        return {
+          ok: false,
+          message: 'Deposit ini sudah ditolak/dibatalkan sebelumnya.',
+          alert: true,
+          statusLine: '⚠️ <b>STATUS:</b> Sudah ditolak/dibatalkan sebelumnya.',
+        };
+      }
+      if (deposit.credited || deposit.status === 'completed') {
+        return {
+          ok: true,
+          message: 'Deposit ini sudah disetujui sebelumnya.',
+          alert: true,
+          statusLine: '✅ <b>STATUS:</b> Sudah disetujui sebelumnya (saldo sudah masuk).',
+        };
+      }
+
+      const creditRes = creditDepositAtomically({
+        orderId: deposit.orderId,
+        verifiedAmount: deposit.amount,
+        source: 'admin_manual',
+        reviewedBy: 'telegram_admin',
+        adminNote: 'Disetujui langsung via Bot Telegram Admin',
+      });
+      if (!creditRes.ok) {
+        return {
+          ok: false,
+          message: creditRes.error ?? 'Gagal menyetujui deposit.',
+          alert: true,
+        };
+      }
+
+      const freshStore = loadStore();
+      const freshDeposit = freshStore.deposits.find((d) => d.orderId === orderId)!;
+      const owner = freshStore.users.find((u) => u.id === freshDeposit.userId);
+      const adminActor = freshStore.users.find((u) => u.role === 'admin')?.id ?? 'telegram_admin';
+      addActivity(
+        freshStore,
+        adminActor,
+        'Setujui Deposit via Telegram',
+        `Order ${freshDeposit.orderId} (${owner?.email ?? freshDeposit.userId}) · saldo +Rp ${freshDeposit.amount.toLocaleString('id-ID')}`,
+      );
+      saveStore(freshStore);
+
+      if (!creditRes.alreadyCredited) {
+        notifyChannelDepositCompleted(freshStore.settings, freshDeposit, {
+          name: owner?.name,
+          email: owner?.email,
+        });
+      }
+
+      return {
+        ok: true,
+        message: `Deposit disetujui! Saldo +Rp ${freshDeposit.amount.toLocaleString('id-ID')} sudah masuk.`,
+        alert: false,
+        statusLine: `✅ <b>DISETUJUI via Telegram</b> — saldo <b>+Rp ${freshDeposit.amount.toLocaleString('id-ID')}</b> sudah masuk ke akun pelanggan.`,
+      };
+    },
+    onRejectDeposit: (orderId) => {
+      const store = loadStore();
+      const deposit = store.deposits.find((d) => d.orderId === orderId);
+      if (!deposit) {
+        return { ok: false, message: 'Transaksi deposit tidak ditemukan.', alert: true };
+      }
+      if (deposit.provider !== 'manual') {
+        return { ok: false, message: 'Deposit otomatis tidak dapat ditolak manual.', alert: true };
+      }
+      if (deposit.credited || deposit.status === 'completed') {
+        return {
+          ok: false,
+          message: 'Deposit sudah disetujui sebelumnya, tidak bisa ditolak.',
+          alert: true,
+          statusLine: '✅ <b>STATUS:</b> Sudah disetujui sebelumnya (tidak dapat ditolak).',
+        };
+      }
+      if (deposit.status === 'cancelled') {
+        return {
+          ok: true,
+          message: 'Deposit sudah ditolak/dibatalkan sebelumnya.',
+          alert: true,
+          statusLine: '❌ <b>STATUS:</b> Sudah ditolak/dibatalkan sebelumnya.',
+        };
+      }
+
+      const now = new Date().toISOString();
+      const adminNote = 'Transfer belum ditemukan pada mutasi DANA/QRIS.';
+      deposit.status = 'cancelled';
+      deposit.adminNote = adminNote;
+      deposit.reviewedBy = 'telegram_admin';
+      deposit.reviewedAt = now;
+      deposit.updatedAt = now;
+
+      const adminActor = store.users.find((u) => u.role === 'admin')?.id ?? 'telegram_admin';
+      addNotification(
+        store,
+        deposit.userId,
+        'Deposit Belum Dapat Diverifikasi',
+        `Tagihan ${deposit.orderId} ditolak oleh admin: ${adminNote}`,
+      );
+      addActivity(
+        store,
+        adminActor,
+        'Tolak Deposit via Telegram',
+        `Order ${deposit.orderId} · alasan: ${adminNote}`,
+      );
+      saveStore(store);
+
+      return {
+        ok: true,
+        message: `Deposit ${deposit.orderId} ditolak.`,
+        alert: false,
+        statusLine: '❌ <b>DITOLAK via Telegram</b> — tagihan dibatalkan & pelanggan diberi notifikasi.',
+      };
+    },
+  });
+
   const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`BitNokos server listening on port ${PORT} (${isProd ? 'production' : 'development'})`);
   });
 
   const shutdown = (signal: string) => {
     console.log(`Received ${signal}, shutting down BitNokos server...`);
+    stopTelegramPolling();
     server.close(() => {
       process.exit(0);
     });

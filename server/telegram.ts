@@ -66,9 +66,35 @@ export function maskBuyerIdentity(name?: string | null, email?: string | null): 
   return `${clean.slice(0, 2)}${'*'.repeat(Math.min(4, Math.max(2, clean.length - 2)))}`;
 }
 
+export interface InlineKeyboardButton {
+  text: string;
+  callback_data: string;
+}
+
+export interface InlineKeyboardMarkup {
+  inline_keyboard: InlineKeyboardButton[][];
+}
+
+function buildDepositActionKeyboard(orderId: string): InlineKeyboardMarkup | undefined {
+  const approveData = `dep_ok:${orderId}`;
+  const rejectData = `dep_no:${orderId}`;
+  if (Buffer.byteLength(approveData, 'utf8') > 64 || Buffer.byteLength(rejectData, 'utf8') > 64) {
+    return undefined;
+  }
+  return {
+    inline_keyboard: [
+      [
+        { text: '✅ Setujui Saldo', callback_data: approveData },
+        { text: '❌ Tolak', callback_data: rejectData },
+      ],
+    ],
+  };
+}
+
 export async function sendTelegramMessage(
   chatId: string,
   htmlText: string,
+  replyMarkup?: InlineKeyboardMarkup,
 ): Promise<{ ok: boolean; error?: string }> {
   const token = getBotToken();
   const target = chatId.trim();
@@ -90,6 +116,7 @@ export async function sendTelegramMessage(
         text: htmlText,
         parse_mode: 'HTML',
         disable_web_page_preview: true,
+        ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
       }),
       signal: controller.signal,
     });
@@ -108,6 +135,52 @@ export async function sendTelegramMessage(
     };
   } finally {
     clearTimeout(timeout);
+  }
+}
+
+async function answerTelegramCallback(
+  callbackQueryId: string,
+  text: string,
+  showAlert = false,
+): Promise<void> {
+  const token = getBotToken();
+  if (!token) return;
+  try {
+    await fetch(`${TELEGRAM_API_BASE}/bot${token}/answerCallbackQuery`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        callback_query_id: callbackQueryId,
+        text: text.slice(0, 190),
+        show_alert: showAlert,
+      }),
+    });
+  } catch {
+    // non-fatal
+  }
+}
+
+async function editTelegramMessageText(
+  chatId: string | number,
+  messageId: number,
+  htmlText: string,
+): Promise<void> {
+  const token = getBotToken();
+  if (!token) return;
+  try {
+    await fetch(`${TELEGRAM_API_BASE}/bot${token}/editMessageText`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        message_id: messageId,
+        text: htmlText,
+        parse_mode: 'HTML',
+        disable_web_page_preview: true,
+      }),
+    });
+  } catch {
+    // non-fatal
   }
 }
 
@@ -132,9 +205,10 @@ export function notifyAdminDepositCreated(
     `Waktu: ${escapeHtml(formatWib(deposit.createdAt))}`,
     '',
     'Status: Menunggu pelanggan transfer.',
+    'Jika mutasi sudah masuk, Anda bisa langsung klik tombol di bawah:',
   ].filter(Boolean);
 
-  void sendTelegramMessage(chatId, lines.join('\n'));
+  void sendTelegramMessage(chatId, lines.join('\n'), buildDepositActionKeyboard(deposit.orderId));
 }
 
 export function notifyAdminDepositConfirmed(
@@ -157,11 +231,11 @@ export function notifyAdminDepositConfirmed(
     deposit.senderNote ? `Catatan Pengirim: ${escapeHtml(deposit.senderNote)}` : '',
     `Waktu: ${escapeHtml(formatWib(deposit.customerConfirmedAt || deposit.updatedAt))}`,
     '',
-    `Cek mutasi DANA Anda lalu setujui di Panel Admin:`,
+    'Cek mutasi DANA Anda lalu klik tombol di bawah atau ACC lewat Panel Admin:',
     `${escapeHtml(getPublicUrl())}`,
   ].filter(Boolean);
 
-  void sendTelegramMessage(chatId, lines.join('\n'));
+  void sendTelegramMessage(chatId, lines.join('\n'), buildDepositActionKeyboard(deposit.orderId));
 }
 
 export function notifyChannelDepositCompleted(
@@ -245,4 +319,129 @@ export async function sendTelegramTest(
 
   const result = await sendTelegramMessage(targetId, text);
   return { ...result, targetId };
+}
+
+export interface TelegramActionResult {
+  ok: boolean;
+  message: string;
+  alert?: boolean;
+  statusLine?: string;
+}
+
+export interface TelegramCallbackHandlers {
+  getSettings: () => PlatformSettings;
+  onApproveDeposit: (orderId: string) => TelegramActionResult;
+  onRejectDeposit: (orderId: string) => TelegramActionResult;
+}
+
+interface TelegramUpdate {
+  update_id: number;
+  callback_query?: {
+    id: string;
+    from?: { id?: number | string };
+    data?: string;
+    message?: {
+      message_id: number;
+      chat?: { id?: number | string };
+      text?: string;
+    };
+  };
+}
+
+export function startTelegramCallbackPolling(handlers: TelegramCallbackHandlers): () => void {
+  let stopped = false;
+  let offset = 0;
+  let activeAbort: AbortController | null = null;
+
+  const sleep = (ms: number) =>
+    new Promise<void>((resolve) => {
+      const t = setTimeout(resolve, ms);
+      t.unref?.();
+    });
+
+  const loop = async () => {
+    while (!stopped) {
+      const token = getBotToken();
+      if (!token) {
+        await sleep(10_000);
+        continue;
+      }
+
+      const controller = new AbortController();
+      activeAbort = controller;
+      const timer = setTimeout(() => controller.abort(), 35_000);
+      timer.unref?.();
+
+      try {
+        const res = await fetch(
+          `${TELEGRAM_API_BASE}/bot${token}/getUpdates?timeout=25&offset=${offset}&allowed_updates=${encodeURIComponent(JSON.stringify(['callback_query']))}`,
+          { signal: controller.signal },
+        );
+        if (res.status === 409) {
+          // Another instance or webhook is active — back off quietly
+          await sleep(15_000);
+          continue;
+        }
+        const payload = (await res.json().catch(() => null)) as { ok?: boolean; result?: TelegramUpdate[] } | null;
+        if (!res.ok || !payload?.ok || !Array.isArray(payload.result)) {
+          await sleep(5_000);
+          continue;
+        }
+
+        for (const update of payload.result) {
+          offset = Math.max(offset, update.update_id + 1);
+          const cb = update.callback_query;
+          if (!cb?.id || !cb.data) continue;
+
+          const settings = handlers.getSettings();
+          const expectedAdminId = resolveAdminChatId(settings);
+          const fromId = String(cb.from?.id ?? '').trim();
+          const chatId = String(cb.message?.chat?.id ?? '').trim();
+
+          if (!expectedAdminId || fromId !== expectedAdminId || (chatId && chatId !== expectedAdminId)) {
+            await answerTelegramCallback(cb.id, 'Akses ditolak: hanya Admin BitNokos yang dapat memproses deposit.', true);
+            continue;
+          }
+
+          let actionResult: TelegramActionResult | null = null;
+          if (cb.data.startsWith('dep_ok:')) {
+            const orderId = cb.data.slice('dep_ok:'.length).trim();
+            actionResult = handlers.onApproveDeposit(orderId);
+          } else if (cb.data.startsWith('dep_no:')) {
+            const orderId = cb.data.slice('dep_no:'.length).trim();
+            actionResult = handlers.onRejectDeposit(orderId);
+          }
+
+          if (!actionResult) {
+            await answerTelegramCallback(cb.id, 'Aksi tidak dikenali.', true);
+            continue;
+          }
+
+          await answerTelegramCallback(cb.id, actionResult.message, Boolean(actionResult.alert));
+
+          if (actionResult.statusLine && cb.message?.message_id && cb.message.chat?.id !== undefined) {
+            const baseText = (cb.message.text ?? '').trim();
+            const updatedHtml = `${escapeHtml(baseText)}\n\n${actionResult.statusLine}`;
+            await editTelegramMessageText(cb.message.chat.id, cb.message.message_id, updatedHtml);
+          }
+        }
+      } catch {
+        if (!stopped) {
+          await sleep(3_000);
+        }
+      } finally {
+        clearTimeout(timer);
+        if (activeAbort === controller) {
+          activeAbort = null;
+        }
+      }
+    }
+  };
+
+  void loop();
+
+  return () => {
+    stopped = true;
+    activeAbort?.abort();
+  };
 }
