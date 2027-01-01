@@ -5,10 +5,13 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Download,
+  Maximize2,
   QrCode,
   RefreshCw,
   ShieldCheck,
   Wallet,
+  X,
   XCircle,
 } from 'lucide-react';
 import type {
@@ -81,6 +84,8 @@ export function DepositView({ user, lang, onBalanceUpdated }: DepositViewProps) 
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'info' | 'success'; text: string } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [qrZoomOpen, setQrZoomOpen] = useState(false);
+  const [downloadingQr, setDownloadingQr] = useState(false);
   const [now, setNow] = useState(Date.now());
   const expiredSyncRef = useRef<Set<string>>(new Set());
 
@@ -333,6 +338,52 @@ export function DepositView({ user, lang, onBalanceUpdated }: DepositViewProps) 
       window.setTimeout(() => setCopiedKey(null), 1600);
     } catch {
       // ignore clipboard errors
+    }
+  }
+
+  async function handleDownloadQr(qrImage: string, orderId: string) {
+    setDownloadingQr(true);
+    try {
+      let ext = 'png';
+      let objectUrl = '';
+      if (qrImage.startsWith('data:')) {
+        const mimeMatch = qrImage.match(/^data:image\/([a-zA-Z0-9+]+);/);
+        if (mimeMatch?.[1]) {
+          ext = mimeMatch[1] === 'jpeg' ? 'jpg' : mimeMatch[1].replace('+xml', '');
+        }
+        const blob = await fetch(qrImage).then((r) => r.blob());
+        objectUrl = URL.createObjectURL(blob);
+      } else {
+        const res = await fetch(qrImage);
+        if (!res.ok) throw new Error('fetch failed');
+        const blob = await res.blob();
+        if (blob.type.includes('jpeg')) ext = 'jpg';
+        else if (blob.type.includes('webp')) ext = 'webp';
+        objectUrl = URL.createObjectURL(blob);
+      }
+
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = `bitnokos-qr-${orderId}.${ext}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+      setFeedback({
+        type: 'success',
+        text: isEn
+          ? 'QR image saved to your device Downloads.'
+          : 'Gambar QR berhasil disimpan ke perangkat Anda.',
+      });
+    } catch {
+      setFeedback({
+        type: 'info',
+        text: isEn
+          ? 'Could not auto-download. Tap Zoom then long-press the QR image to save.'
+          : 'Gagal unduh otomatis. Klik Perbesar lalu tekan tahan gambar QR untuk menyimpan.',
+      });
+    } finally {
+      setDownloadingQr(false);
     }
   }
 
@@ -913,13 +964,43 @@ export function DepositView({ user, lang, onBalanceUpdated }: DepositViewProps) 
 
                   {activeDeposit.method === 'QRIS' && (
                     activeDeposit.qrImage ? (
-                      <div className="rounded-xl border border-[#E5E5E5] dark:border-[#232A38] bg-white p-3">
-                        <img
-                          src={activeDeposit.qrImage}
-                          alt={`QRIS ${activeDeposit.orderId}`}
-                          className="h-56 w-56 object-contain"
-                          referrerPolicy="no-referrer"
-                        />
+                      <div className="flex w-full flex-col items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setQrZoomOpen(true)}
+                          className="group relative w-full max-w-[330px] overflow-hidden rounded-xl border border-[#E5E5E5] dark:border-[#232A38] bg-white p-2 shadow-sm transition hover:border-[#F7931A] cursor-zoom-in"
+                          aria-label={isEn ? 'Enlarge QR code' : 'Perbesar gambar QR'}
+                        >
+                          <img
+                            src={activeDeposit.qrImage}
+                            alt={`QR ${activeDeposit.orderId}`}
+                            className="mx-auto max-h-[440px] w-full object-contain"
+                            referrerPolicy="no-referrer"
+                          />
+                        </button>
+                        <div className="grid w-full max-w-[330px] grid-cols-2 gap-2.5">
+                          <button
+                            type="button"
+                            disabled={downloadingQr}
+                            onClick={() => handleDownloadQr(activeDeposit.qrImage!, activeDeposit.orderId)}
+                            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-[#F7931A] px-3 text-xs font-semibold text-white transition hover:bg-[#DF810E] disabled:opacity-60 cursor-pointer"
+                          >
+                            <Download className="h-3.5 w-3.5 shrink-0" />
+                            <span>
+                              {downloadingQr
+                                ? (isEn ? 'Saving...' : 'Menyimpan...')
+                                : (isEn ? 'Download QR' : 'Download QR')}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setQrZoomOpen(true)}
+                            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-[#E5E5E5] dark:border-[#232A38] bg-[#FFFFFF] dark:bg-[#131823] px-3 text-xs font-semibold text-[#171717] dark:text-[#F4F6FA] transition hover:border-[#F7931A] cursor-pointer"
+                          >
+                            <Maximize2 className="h-3.5 w-3.5 shrink-0 text-[#F7931A]" />
+                            <span>{isEn ? 'Zoom' : 'Perbesar'}</span>
+                          </button>
+                        </div>
                       </div>
                     ) : (
                       <div className="flex h-56 w-56 flex-col items-center justify-center rounded-xl border border-dashed border-[#E5E5E5] dark:border-[#232A38] bg-[#F7F7F7] dark:bg-[#131823] px-4 text-center">
@@ -1409,6 +1490,61 @@ export function DepositView({ user, lang, onBalanceUpdated }: DepositViewProps) 
         })()}
         </div>
       </div>
+
+      {qrZoomOpen && activeDeposit?.qrImage && (
+        <div
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          onClick={() => setQrZoomOpen(false)}
+        >
+          <div
+            className="w-full max-w-md overflow-hidden rounded-2xl bg-white p-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate font-mono text-xs font-bold text-[#171717]">
+                  {activeDeposit.orderId}
+                </p>
+                <p className="text-[11px] text-[#595959]">
+                  {formatIDR(activeDeposit.payAmount)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQrZoomOpen(false)}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E5E5E5] text-[#171717] hover:bg-[#F5F5F5] cursor-pointer"
+                aria-label={isEn ? 'Close' : 'Tutup'}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <img
+              src={activeDeposit.qrImage}
+              alt={`QR ${activeDeposit.orderId}`}
+              className="mx-auto max-h-[68vh] w-full object-contain"
+              referrerPolicy="no-referrer"
+            />
+            <div className="mt-4 grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={downloadingQr}
+                onClick={() => handleDownloadQr(activeDeposit.qrImage!, activeDeposit.orderId)}
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[#F7931A] px-4 text-xs font-semibold text-white hover:bg-[#DF810E] disabled:opacity-60 cursor-pointer"
+              >
+                <Download className="h-4 w-4" />
+                <span>{downloadingQr ? (isEn ? 'Saving...' : 'Menyimpan...') : (isEn ? 'Download QR' : 'Download QR')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setQrZoomOpen(false)}
+                className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-[#E5E5E5] bg-[#F7F7F7] px-4 text-xs font-semibold text-[#171717] hover:bg-[#EAEAEA] cursor-pointer"
+              >
+                {isEn ? 'Close' : 'Tutup'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
