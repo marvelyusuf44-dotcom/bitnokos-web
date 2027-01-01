@@ -85,6 +85,7 @@ export function DepositView({ user, lang, onBalanceUpdated }: DepositViewProps) 
   const [downloadingQr, setDownloadingQr] = useState(false);
   const [now, setNow] = useState(Date.now());
   const expiredSyncRef = useRef<Set<string>>(new Set());
+  const invoiceCardRef = useRef<HTMLDivElement | null>(null);
 
   const syncExpiredToFirestore = useCallback((orderId: string) => {
     if (orderId.startsWith('BNKM-')) return;
@@ -411,6 +412,9 @@ export function DepositView({ user, lang, onBalanceUpdated }: DepositViewProps) 
       setDeposits((prev) => [res.deposit, ...prev]);
       setActiveOrderId(res.deposit.orderId);
       setSenderNote('');
+      window.setTimeout(() => {
+        invoiceCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 80);
       setFeedback({
         type: 'info',
         text:
@@ -840,7 +844,7 @@ export function DepositView({ user, lang, onBalanceUpdated }: DepositViewProps) 
           <button
             type="submit"
             disabled={submitting || !canCreateLive}
-            className="btn-press w-full min-h-[44px] rounded-lg bg-[#F7931A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#DF810E] disabled:bg-[#E5E5E5] dark:disabled:bg-[#1F2633] dark:bg-[#1F2633] disabled:text-[#595959] dark:disabled:text-[#7C869B] dark:text-[#9CA6B8] disabled:cursor-not-allowed cursor-pointer"
+            className="btn-press w-full min-h-[44px] rounded-lg bg-[#F7931A] px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-[#F7931A]/20 hover:bg-[#DF810E] disabled:bg-[#E5E5E5] dark:disabled:bg-[#1F2633] disabled:text-[#595959] dark:disabled:text-[#7C869B] disabled:shadow-none disabled:cursor-not-allowed cursor-pointer"
           >
             {submitting
               ? isEn
@@ -903,7 +907,7 @@ export function DepositView({ user, lang, onBalanceUpdated }: DepositViewProps) 
           </div>
 
           {activeDeposit ? (
-            <div key={activeDeposit.orderId} className="anim-panel rounded-xl border border-[#E5E5E5] dark:border-[#232A38] bg-[#FFFFFF] dark:bg-[#0F1218] p-5 sm:p-6 space-y-5">
+            <div ref={invoiceCardRef} key={activeDeposit.orderId} className="anim-panel scroll-mt-20 rounded-xl border border-[#E5E5E5] dark:border-[#232A38] bg-[#FFFFFF] dark:bg-[#0F1218] p-5 sm:p-6 space-y-5">
               <div className="flex items-start justify-between gap-3 border-b border-[#E5E5E5] dark:border-[#232A38] pb-4">
                 <div className="min-w-0">
                   <span className="text-xs text-[#595959] dark:text-[#9CA6B8]">{isEn ? 'Invoice Number' : 'Nomor Tagihan'}</span>
