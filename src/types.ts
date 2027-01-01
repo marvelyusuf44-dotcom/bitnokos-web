@@ -239,6 +239,10 @@ export interface PlatformSettings {
   manualFeeType?: 'percentage' | 'fixed';
   manualFeeValue?: number;
   manualInstructions?: string;
+  telegramAdminChatId?: string;
+  telegramChannelId?: string;
+  telegramNotifyAdminDeposit?: boolean;
+  telegramNotifyChannelHistory?: boolean;
   serviceRules: ServiceRule[];
   updatedAt: string;
 }

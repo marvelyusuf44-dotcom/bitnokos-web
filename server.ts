@@ -32,6 +32,14 @@ import {
   getPaymentGatewayStatus,
   verifyBuyNokosWebhookSignature,
 } from './server/payments/qris.adapter.ts';
+import {
+  getTelegramBotStatus,
+  notifyAdminDepositConfirmed,
+  notifyAdminDepositCreated,
+  notifyChannelDepositCompleted,
+  notifyChannelOrderCompleted,
+  sendTelegramTest,
+} from './server/telegram.ts';
 import type { OrderStatus, TicketStatus } from './server/types.ts';
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -729,6 +737,7 @@ async function startServer() {
     const result = await supplierAdapter.checkOtp(order.supplierOrderId);
     if (result.ok && result.data) {
       let changed = false;
+      let justCompleted = false;
       if (result.data.otpCode && result.data.otpCode !== order.otpCode) {
         order.otpCode = result.data.otpCode;
         changed = true;
@@ -737,6 +746,9 @@ async function startServer() {
         (result.data.status === 'completed' || result.data.status === 'cancelled' || result.data.status === 'expired') &&
         order.status !== result.data.status
       ) {
+        if (result.data.status === 'completed') {
+          justCompleted = true;
+        }
         order.status = result.data.status;
         order.canResend = false;
         order.canCancel = false;
@@ -761,6 +773,12 @@ async function startServer() {
       if (changed) {
         order.updatedAt = new Date().toISOString();
         saveStore(store);
+        if (justCompleted) {
+          notifyChannelOrderCompleted(store.settings, order, {
+            name: req.authUser!.name,
+            email: req.authUser!.email,
+          });
+        }
       }
       if ((order.status === 'cancelled' || order.status === 'expired') && !order.otpCode) {
         const refundRes = refundOrderAtomically({
@@ -1205,6 +1223,10 @@ async function startServer() {
         `Order ${record.orderId} · saldo Rp ${record.amount.toLocaleString('id-ID')} · transfer tepat Rp ${record.payAmount.toLocaleString('id-ID')}`,
       );
       saveStore(initialStore);
+      notifyAdminDepositCreated(initialStore.settings, record, {
+        name: req.authUser!.name,
+        email: req.authUser!.email,
+      });
       res.status(201).json({ deposit: record });
       return;
     }
@@ -1473,6 +1495,10 @@ async function startServer() {
       `Order ${deposit.orderId} · menunggu verifikasi admin${senderNote ? ` · catatan: ${senderNote}` : ''}`,
     );
     saveStore(store);
+    notifyAdminDepositConfirmed(store.settings, deposit, {
+      name: req.authUser!.name,
+      email: req.authUser!.email,
+    });
     res.json({ deposit });
   });
 
@@ -1578,6 +1604,18 @@ async function startServer() {
     if (!creditResult.ok) {
       res.status(500).json({ error: creditResult.error ?? 'Gagal memproses kredit webhook.' });
       return;
+    }
+
+    if (!creditResult.alreadyCredited) {
+      const freshStore = loadStore();
+      const freshDeposit = freshStore.deposits.find((d) => d.orderId === orderId);
+      const owner = freshDeposit ? freshStore.users.find((u) => u.id === freshDeposit.userId) : undefined;
+      if (freshDeposit) {
+        notifyChannelDepositCompleted(freshStore.settings, freshDeposit, {
+          name: owner?.name,
+          email: owner?.email,
+        });
+      }
     }
 
     res.status(200).json({ ok: true, alreadyCredited: creditResult.alreadyCredited });
@@ -1729,6 +1767,7 @@ async function startServer() {
       supplierStatus: supplierAdapter.getStatus(),
       supplierBalance: supplierBalance.data,
       paymentStatus: getPaymentGatewayStatus(),
+      telegramStatus: getTelegramBotStatus(),
       settings: store.settings,
       recentTickets: store.tickets.slice(0, 5),
       recentUsers: store.users.slice(-5).reverse().map(toPublicUser),
@@ -1845,6 +1884,12 @@ async function startServer() {
       `Order ${freshDeposit.orderId} (${owner?.email ?? freshDeposit.userId}) · saldo +Rp ${freshDeposit.amount.toLocaleString('id-ID')}`,
     );
     saveStore(freshStore);
+    if (!creditRes.alreadyCredited) {
+      notifyChannelDepositCompleted(freshStore.settings, freshDeposit, {
+        name: owner?.name,
+        email: owner?.email,
+      });
+    }
     res.json({
       deposit: {
         ...freshDeposit,
@@ -2094,6 +2139,22 @@ async function startServer() {
       body.manualInstructions !== undefined
         ? safeString(body.manualInstructions, 400)
         : store.settings.manualInstructions;
+    const telegramAdminChatId =
+      body.telegramAdminChatId !== undefined
+        ? safeString(body.telegramAdminChatId, 80)
+        : (store.settings.telegramAdminChatId ?? '');
+    const telegramChannelId =
+      body.telegramChannelId !== undefined
+        ? safeString(body.telegramChannelId, 100)
+        : (store.settings.telegramChannelId ?? '');
+    const telegramNotifyAdminDeposit =
+      body.telegramNotifyAdminDeposit !== undefined
+        ? Boolean(body.telegramNotifyAdminDeposit)
+        : (store.settings.telegramNotifyAdminDeposit !== false);
+    const telegramNotifyChannelHistory =
+      body.telegramNotifyChannelHistory !== undefined
+        ? Boolean(body.telegramNotifyChannelHistory)
+        : (store.settings.telegramNotifyChannelHistory !== false);
 
     store.settings = {
       ...store.settings,
@@ -2116,6 +2177,10 @@ async function startServer() {
       manualFeeType,
       manualFeeValue,
       manualInstructions,
+      telegramAdminChatId,
+      telegramChannelId,
+      telegramNotifyAdminDeposit,
+      telegramNotifyChannelHistory,
       serviceRules: sanitizedRules,
       updatedAt: new Date().toISOString(),
     };
@@ -2123,6 +2188,18 @@ async function startServer() {
     saveStore(store);
 
     res.json({ settings: store.settings });
+  });
+
+  app.post('/api/admin/telegram/test', requireAuth, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+    const target = req.body?.target === 'channel' ? 'channel' : 'admin';
+    const overrideChatId = safeString(req.body?.chatId, 100) || undefined;
+    const store = loadStore();
+    const result = await sendTelegramTest(store.settings, target, overrideChatId);
+    if (!result.ok) {
+      res.status(400).json({ error: result.error ?? 'Gagal mengirim pesan tes Telegram.' });
+      return;
+    }
+    res.json({ ok: true, target, targetId: result.targetId });
   });
 
   // ---- Vite Dev / Static Prod ----

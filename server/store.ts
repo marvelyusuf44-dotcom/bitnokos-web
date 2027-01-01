@@ -28,6 +28,10 @@ function createDefaultSettings(): StoreSchema['settings'] {
     manualFeeType: 'percentage',
     manualFeeValue: 0,
     manualInstructions: 'Transfer sesuai total tagihan yang tertera lalu klik "Saya Sudah Transfer" agar saldo cepat dikonfirmasi admin.',
+    telegramAdminChatId: '',
+    telegramChannelId: '',
+    telegramNotifyAdminDeposit: true,
+    telegramNotifyChannelHistory: true,
     serviceRules: [],
     updatedAt: new Date().toISOString(),
   };

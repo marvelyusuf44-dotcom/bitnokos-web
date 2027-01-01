@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpRight,
+  Bell,
   CheckCircle2,
   HelpCircle,
   LayoutDashboard,
@@ -11,6 +12,7 @@ import {
   Menu,
   Percent,
   QrCode,
+  Send,
   Settings,
   ShieldAlert,
   ShoppingBag,
@@ -90,6 +92,10 @@ const DEFAULT_SETTINGS: PlatformSettings = {
   manualFeeType: 'percentage',
   manualFeeValue: 0,
   manualInstructions: 'Transfer sesuai total tagihan yang tertera lalu klik "Saya Sudah Transfer" agar saldo cepat dikonfirmasi admin.',
+  telegramAdminChatId: '',
+  telegramChannelId: '',
+  telegramNotifyAdminDeposit: true,
+  telegramNotifyChannelHistory: true,
   serviceRules: [],
   updatedAt: new Date().toISOString(),
 };
@@ -103,6 +109,11 @@ export function AdminDashboard({ user, onBackCustomer, onLogout }: AdminDashboar
     supplierStatus: SupplierStatus;
     supplierBalance: { balance: number; currency: string } | null;
     paymentStatus: PaymentGatewayStatus;
+    telegramStatus?: {
+      configured: boolean;
+      envAdminChatConfigured: boolean;
+      envChannelConfigured: boolean;
+    };
     settings: PlatformSettings;
   } | null>(null);
   const [users, setUsers] = useState<AdminUserRow[]>([]);
@@ -113,6 +124,7 @@ export function AdminDashboard({ user, onBackCustomer, onLogout }: AdminDashboar
     { id: string; name: string; email: string; referralCode: string; joinedCount: number; bonusBalance: number }[]
   >([]);
   const [settingsForm, setSettingsForm] = useState<PlatformSettings | null>(null);
+  const [testingTelegram, setTestingTelegram] = useState<'admin' | 'channel' | null>(null);
   const [newRuleCode, setNewRuleCode] = useState('');
   const [newRuleLabel, setNewRuleLabel] = useState('');
   const [replyMap, setReplyMap] = useState<Record<string, string>>({});
@@ -127,7 +139,7 @@ export function AdminDashboard({ user, onBackCustomer, onLogout }: AdminDashboar
     window.setTimeout(() => setToast(null), 3000);
   };
 
-  const loadAll = useCallback(async () => {
+  const loadAll = useCallback(async (silent = false) => {
     try {
       const [adminApi, adminDepApi, fsSettings, fsUsers, fsOrders, fsDeposits, fsTickets] = await Promise.all([
         apiRequest<{
@@ -135,6 +147,11 @@ export function AdminDashboard({ user, onBackCustomer, onLogout }: AdminDashboar
           supplierStatus: SupplierStatus;
           supplierBalance: { balance: number; currency: string } | null;
           paymentStatus: PaymentGatewayStatus;
+          telegramStatus?: {
+            configured: boolean;
+            envAdminChatConfigured: boolean;
+            envChannelConfigured: boolean;
+          };
           settings: PlatformSettings;
         }>('/api/admin/overview').catch(() => null),
         apiRequest<{ deposits: DepositRecord[]; depositMode?: 'manual' | 'auto' }>('/api/admin/deposits').catch(() => null),
@@ -246,10 +263,19 @@ export function AdminDashboard({ user, onBackCustomer, onLogout }: AdminDashboar
           missingEnv: [],
           message: 'Status payment gateway belum dimuat.',
         },
+        telegramStatus: adminApi?.telegramStatus ?? {
+          configured: false,
+          envAdminChatConfigured: false,
+          envChannelConfigured: false,
+        },
         settings: activeSettings,
       });
 
-      setSettingsForm(activeSettings);
+      if (!silent) {
+        setSettingsForm(activeSettings);
+      } else {
+        setSettingsForm((prev) => prev ?? activeSettings);
+      }
       setUsers(userRows);
       setOrders(ordersDecorated);
       setDeposits(depositsDecorated);
@@ -268,12 +294,18 @@ export function AdminDashboard({ user, onBackCustomer, onLogout }: AdminDashboar
           .sort((a, b) => b.joinedCount - a.joinedCount),
       );
     } catch (err) {
-      flash(err instanceof Error ? err.message : 'Gagal memuat data admin dari Firestore.');
+      if (!silent) {
+        flash(err instanceof Error ? err.message : 'Gagal memuat data admin dari Firestore.');
+      }
     }
   }, []);
 
   useEffect(() => {
-    loadAll();
+    loadAll(false);
+    const timer = window.setInterval(() => {
+      void loadAll(true);
+    }, 20_000);
+    return () => window.clearInterval(timer);
   }, [loadAll]);
 
   async function toggleUserStatus(target: AdminUserRow) {
@@ -306,6 +338,30 @@ export function AdminDashboard({ user, onBackCustomer, onLogout }: AdminDashboar
       flash(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function testTelegram(target: 'admin' | 'channel') {
+    if (!settingsForm) return;
+    setTestingTelegram(target);
+    try {
+      const chatId =
+        target === 'admin'
+          ? (settingsForm.telegramAdminChatId ?? '').trim()
+          : (settingsForm.telegramChannelId ?? '').trim();
+      const res = await apiRequest<{ ok: boolean; targetId: string }>('/api/admin/telegram/test', {
+        method: 'POST',
+        body: JSON.stringify({ target, chatId }),
+      });
+      flash(
+        target === 'admin'
+          ? `Pesan tes terkirim ke Admin (${res.targetId})!`
+          : `Pesan tes terkirim ke Channel (${res.targetId})!`,
+      );
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Gagal mengirim tes Telegram.');
+    } finally {
+      setTestingTelegram(null);
     }
   }
 
@@ -430,11 +486,15 @@ export function AdminDashboard({ user, onBackCustomer, onLogout }: AdminDashboar
     setNewRuleLabel('');
   }
 
-  const navItems: { key: AdminTab; label: string; icon: typeof LayoutDashboard }[] = [
+  const pendingManualDepositCount = deposits.filter(
+    (d) => d.provider === 'manual' && !d.credited && d.status !== 'cancelled' && d.status !== 'expired',
+  ).length;
+
+  const navItems: { key: AdminTab; label: string; icon: typeof LayoutDashboard; badge?: number }[] = [
     { key: 'overview', label: 'Statistik Utama', icon: LayoutDashboard },
     { key: 'users', label: 'Manajemen Pengguna', icon: Users },
     { key: 'orders', label: 'Monitoring Pesanan', icon: ShoppingBag },
-    { key: 'deposits', label: 'Monitoring Deposit', icon: Wallet },
+    { key: 'deposits', label: 'Monitoring Deposit', icon: Wallet, badge: pendingManualDepositCount },
     { key: 'markup', label: 'Markup Harga', icon: Percent },
     { key: 'services', label: 'Pengelolaan Layanan', icon: Layers },
     { key: 'referral', label: 'Manajemen Referral', icon: Users },
@@ -469,14 +529,25 @@ export function AdminDashboard({ user, onBackCustomer, onLogout }: AdminDashboar
                 key={item.key}
                 type="button"
                 onClick={() => setTab(item.key)}
-                className={`flex w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                className={`flex w-full items-center justify-between gap-2 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
                   active
                     ? 'bg-[#F7931A] text-white font-semibold'
                     : 'text-white/75 hover:bg-white/10 hover:text-white'
                 }`}
               >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
+                <span className="flex items-center gap-3 min-w-0">
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {item.badge && item.badge > 0 ? (
+                  <span
+                    className={`inline-flex min-w-[20px] h-5 items-center justify-center rounded-full px-1.5 font-mono text-[11px] font-bold tabular-nums ${
+                      active ? 'bg-white text-[#0A0C11]' : 'bg-[#F7931A] text-white'
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                ) : null}
               </button>
             );
           })}
@@ -524,12 +595,23 @@ export function AdminDashboard({ user, onBackCustomer, onLogout }: AdminDashboar
                       setTab(item.key);
                       setMobileOpen(false);
                     }}
-                    className={`flex w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm ${
+                    className={`flex w-full items-center justify-between gap-2 rounded-lg px-3.5 py-2.5 text-sm ${
                       tab === item.key ? 'bg-[#F7931A] text-white font-semibold' : 'text-white/75'
                     }`}
                   >
-                    <Icon className="h-4 w-4" />
-                    <span>{item.label}</span>
+                    <span className="flex items-center gap-3 min-w-0">
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.badge && item.badge > 0 ? (
+                      <span
+                        className={`inline-flex min-w-[20px] h-5 items-center justify-center rounded-full px-1.5 font-mono text-[11px] font-bold tabular-nums ${
+                          tab === item.key ? 'bg-white text-[#0A0C11]' : 'bg-[#F7931A] text-white'
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    ) : null}
                   </button>
                 );
               })}
@@ -773,6 +855,14 @@ export function AdminDashboard({ user, onBackCustomer, onLogout }: AdminDashboar
                     <dd className="inline-flex items-center gap-1.5 font-medium text-[#171717] dark:text-[#F4F6FA]">
                       <Lock className="h-3.5 w-3.5 text-[#F7931A]" />
                       Mode pemantauan hanya baca
+                    </dd>
+                  </div>
+                  <div className="flex flex-col justify-between gap-1 py-3 sm:flex-row">
+                    <dt className="text-[#595959] dark:text-[#9CA6B8]">Bot Telegram Notifikasi & Channel</dt>
+                    <dd className="font-medium text-[#171717] dark:text-[#F4F6FA]">
+                      {overview.telegramStatus?.configured
+                        ? 'Terhubung (Token aktif di .env VPS)'
+                        : 'Belum diisi (set TELEGRAM_BOT_TOKEN di .env VPS)'}
                     </dd>
                   </div>
                 </dl>
@@ -1590,6 +1680,126 @@ export function AdminDashboard({ user, onBackCustomer, onLogout }: AdminDashboar
                   className="w-full min-h-[42px] rounded-lg bg-[#111317] px-5 text-sm font-semibold text-white hover:bg-[#1F242D] cursor-pointer"
                 >
                   {saving ? 'Menyimpan...' : 'Simpan Pengaturan Website'}
+                </button>
+              </div>
+
+              <div className="rounded-xl border border-[#E5E5E5] dark:border-[#232A38] bg-[#FFFFFF] dark:bg-[#0F1218] p-6 space-y-4 lg:col-span-12">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h2 className="inline-flex items-center gap-2 text-base font-semibold text-[#171717] dark:text-[#F4F6FA]">
+                      <Bell className="h-4 w-4 text-[#F7931A]" />
+                      Notifikasi Admin & Channel Riwayat Telegram
+                    </h2>
+                    <p className="mt-1 text-xs text-[#595959] dark:text-[#9CA6B8]">
+                      Token bot disimpan aman di file <code className="font-mono">.env</code> server (<code className="font-mono">TELEGRAM_BOT_TOKEN</code>). Di sini cukup isi ID chat admin dan channel testimoni/history Anda.
+                    </p>
+                  </div>
+                  <span
+                    className={`inline-flex items-center self-start rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                      overview?.telegramStatus?.configured
+                        ? 'bg-[#ECFDF5] dark:bg-emerald-950/40 text-[#059669] dark:text-emerald-300 border border-[#A7F3D0] dark:border-emerald-900'
+                        : 'bg-[#FFFBEB] dark:bg-amber-950/40 text-[#B45309] dark:text-amber-300 border border-[#FDE68A] dark:border-amber-900'
+                    }`}
+                  >
+                    {overview?.telegramStatus?.configured ? 'Bot Token Terdeteksi' : 'Menunggu TELEGRAM_BOT_TOKEN di .env'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  <div className="rounded-xl border border-[#E5E5E5] dark:border-[#232A38] bg-[#FAFAFA] dark:bg-[#131720] p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F4F6FA]">
+                        Notif Admin Pribadi
+                      </span>
+                      <label className="inline-flex items-center gap-2 text-xs text-[#595959] dark:text-[#9CA6B8]">
+                        <input
+                          type="checkbox"
+                          checked={settingsForm.telegramNotifyAdminDeposit !== false}
+                          onChange={(e) =>
+                            setSettingsForm({ ...settingsForm, telegramNotifyAdminDeposit: e.target.checked })
+                          }
+                          className="h-4 w-4 accent-[#F7931A]"
+                        />
+                        Aktif
+                      </label>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-[#595959] dark:text-[#9CA6B8]">
+                        Chat ID Telegram Admin (cek lewat @userinfobot)
+                      </label>
+                      <input
+                        type="text"
+                        value={settingsForm.telegramAdminChatId ?? ''}
+                        onChange={(e) => setSettingsForm({ ...settingsForm, telegramAdminChatId: e.target.value })}
+                        placeholder="contoh: 123456789"
+                        className="w-full min-h-[42px] rounded-lg border border-[#E5E5E5] dark:border-[#232A38] bg-[#FFFFFF] dark:bg-[#0F1218] px-3.5 font-mono text-sm"
+                      />
+                    </div>
+                    <p className="text-[11px] text-[#595959] dark:text-[#9CA6B8]">
+                      Otomatis mengirim pesan saat pelanggan membuat tagihan deposit baru dan saat menekan &ldquo;Saya Sudah Transfer&rdquo;.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={testingTelegram !== null}
+                      onClick={() => testTelegram('admin')}
+                      className="inline-flex min-h-[38px] items-center gap-2 rounded-lg border border-[#E5E5E5] dark:border-[#232A38] bg-[#FFFFFF] dark:bg-[#0F1218] px-4 text-xs font-semibold text-[#171717] dark:text-[#F4F6FA] hover:border-[#F7931A] cursor-pointer"
+                    >
+                      <Send className="h-3.5 w-3.5 text-[#F7931A]" />
+                      {testingTelegram === 'admin' ? 'Mengirim...' : 'Kirim Tes ke Admin'}
+                    </button>
+                  </div>
+
+                  <div className="rounded-xl border border-[#E5E5E5] dark:border-[#232A38] bg-[#FAFAFA] dark:bg-[#131720] p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-[#F4F6FA]">
+                        Channel Riwayat / Testimoni
+                      </span>
+                      <label className="inline-flex items-center gap-2 text-xs text-[#595959] dark:text-[#9CA6B8]">
+                        <input
+                          type="checkbox"
+                          checked={settingsForm.telegramNotifyChannelHistory !== false}
+                          onChange={(e) =>
+                            setSettingsForm({ ...settingsForm, telegramNotifyChannelHistory: e.target.checked })
+                          }
+                          className="h-4 w-4 accent-[#F7931A]"
+                        />
+                        Aktif
+                      </label>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-[#595959] dark:text-[#9CA6B8]">
+                        Username / ID Channel (bot wajib dijadikan Admin channel)
+                      </label>
+                      <input
+                        type="text"
+                        value={settingsForm.telegramChannelId ?? ''}
+                        onChange={(e) => setSettingsForm({ ...settingsForm, telegramChannelId: e.target.value })}
+                        placeholder="contoh: @bitnokos_testi atau -1001234567890"
+                        className="w-full min-h-[42px] rounded-lg border border-[#E5E5E5] dark:border-[#232A38] bg-[#FFFFFF] dark:bg-[#0F1218] px-3.5 font-mono text-sm"
+                      />
+                    </div>
+                    <p className="text-[11px] text-[#595959] dark:text-[#9CA6B8]">
+                      Otomatis memposting deposit disetujui &amp; order selesai dengan nama pembeli disamarkan (tanpa nomor/OTP).
+                    </p>
+                    <button
+                      type="button"
+                      disabled={testingTelegram !== null}
+                      onClick={() => testTelegram('channel')}
+                      className="inline-flex min-h-[38px] items-center gap-2 rounded-lg border border-[#E5E5E5] dark:border-[#232A38] bg-[#FFFFFF] dark:bg-[#0F1218] px-4 text-xs font-semibold text-[#171717] dark:text-[#F4F6FA] hover:border-[#F7931A] cursor-pointer"
+                    >
+                      <Send className="h-3.5 w-3.5 text-[#F7931A]" />
+                      {testingTelegram === 'channel' ? 'Mengirim...' : 'Kirim Tes ke Channel'}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => saveSettings()}
+                  className="min-h-[42px] rounded-lg bg-[#F7931A] px-5 text-sm font-semibold text-white hover:bg-[#DF810E] cursor-pointer"
+                >
+                  {saving ? 'Menyimpan...' : 'Simpan Pengaturan Telegram'}
                 </button>
               </div>
             </div>
