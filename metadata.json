@@ -1,0 +1,6 @@
+{
+  "name": "BitNokos",
+  "description": "BitNokos adalah platform nomor virtual OTP untuk verifikasi akun digital yang cepat, aman, dan transparan dengan pemantauan real-time serta auto-refund.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,238 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna BitNokos dan ringkasan saldo wallet internal (PII terbatas untuk pemilik dan admin).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["customer", "admin"] },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "balance": { "type": "number" },
+        "bonusBalance": { "type": "number" },
+        "referralCode": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "referredBy": { "type": "string", "maxLength": 128 },
+        "language": { "type": "string", "enum": ["id", "en"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "email", "role", "status", "balance", "bonusBalance", "referralCode", "language", "createdAt", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Dokumen penanda hak akses administrator BitNokos.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "Pengaturan global platform BitNokos (markup, referral, pengumuman, dukungan Telegram).",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "maxLength": 40 },
+        "announcement": { "type": "string", "maxLength": 300 },
+        "telegramSupport": { "type": "string", "maxLength": 64 },
+        "maintenanceMode": { "type": "boolean" },
+        "markupType": { "type": "string", "enum": ["percentage", "fixed"] },
+        "markupValue": { "type": "number" },
+        "referralEnabled": { "type": "boolean" },
+        "referralBonusType": { "type": "string", "enum": ["percentage", "fixed"] },
+        "referralBonusValue": { "type": "number" },
+        "referralMinDeposit": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["brandName", "telegramSupport", "maintenanceMode", "markupType", "markupValue", "referralEnabled", "referralBonusType", "referralBonusValue", "referralMinDeposit", "updatedAt"]
+    },
+    "NokosOrder": {
+      "title": "NokosOrder",
+      "description": "Catatan pesanan nomor virtual OTP pengguna.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "supplierOrderId": { "type": "string", "maxLength": 128 },
+        "provider": { "type": "string", "maxLength": 40 },
+        "serviceCode": { "type": "string", "maxLength": 64 },
+        "serviceName": { "type": "string", "maxLength": 100 },
+        "countryCode": { "type": "string", "maxLength": 64 },
+        "countryName": { "type": "string", "maxLength": 80 },
+        "operatorCode": { "type": "string", "maxLength": 64 },
+        "operatorName": { "type": "string", "maxLength": 80 },
+        "phoneNumber": { "type": "string", "maxLength": 32 },
+        "otpCode": { "type": "string", "maxLength": 24 },
+        "basePrice": { "type": "number" },
+        "markupAmount": { "type": "number" },
+        "totalPrice": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "completed", "cancelled", "expired"] },
+        "canResend": { "type": "boolean" },
+        "canCancel": { "type": "boolean" },
+        "expiresAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "supplierOrderId", "provider", "serviceCode", "serviceName", "countryCode", "countryName", "operatorCode", "operatorName", "phoneNumber", "basePrice", "markupAmount", "totalPrice", "status", "canResend", "canCancel", "createdAt", "updatedAt"]
+    },
+    "DepositRecord": {
+      "title": "DepositRecord",
+      "description": "Riwayat tagihan deposit QRIS BuyNokos milik pengguna.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amount": { "type": "number" },
+        "feeAmount": { "type": "number" },
+        "payAmount": { "type": "number" },
+        "qrImage": { "type": "string", "maxLength": 50000 },
+        "method": { "type": "string", "enum": ["QRIS"] },
+        "provider": { "type": "string", "enum": ["buynokos"] },
+        "status": { "type": "string", "enum": ["pending", "completed", "expired", "cancelled", "failed"] },
+        "expiredAt": { "type": "string", "maxLength": 64 },
+        "credited": { "type": "boolean" },
+        "creditedSource": { "type": "string", "enum": ["webhook", "status_poll", "none"] },
+        "verifiedByWebhook": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "orderId", "amount", "feeAmount", "payAmount", "method", "provider", "status", "credited", "verifiedByWebhook", "createdAt", "updatedAt"]
+    },
+    "WalletLedgerEntry": {
+      "title": "WalletLedgerEntry",
+      "description": "Buku besar mutasi saldo wallet internal yang bersifat immutable.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["deposit_credit", "referral_bonus"] },
+        "depositId": { "type": "string", "maxLength": 128 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "amount": { "type": "number" },
+        "balanceBefore": { "type": "number" },
+        "balanceAfter": { "type": "number" },
+        "source": { "type": "string", "enum": ["webhook", "status_poll"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "depositId", "orderId", "amount", "balanceBefore", "balanceAfter", "source", "createdAt"]
+    },
+    "ReferralBonus": {
+      "title": "ReferralBonus",
+      "description": "Riwayat bonus referral pengguna.",
+      "type": "object",
+      "properties": {
+        "referrerUserId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referredUserId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referredUserName": { "type": "string", "maxLength": 80 },
+        "depositId": { "type": "string", "maxLength": 128 },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["credited", "pending"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referrerUserId", "referredUserId", "referredUserName", "depositId", "amount", "status", "createdAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Tiket bantuan pelanggan BitNokos.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "userName": { "type": "string", "maxLength": 80 },
+        "subject": { "type": "string", "minLength": 4, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["order", "deposit", "referral", "account", "other"] },
+        "message": { "type": "string", "minLength": 10, "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["open", "answered", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userEmail", "userName", "subject", "category", "message", "status", "createdAt", "updatedAt"]
+    },
+    "TicketReply": {
+      "title": "TicketReply",
+      "description": "Balasan percakapan tiket bantuan (subcollection).",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "maxLength": 80 },
+        "authorRole": { "type": "string", "enum": ["customer", "admin"] },
+        "message": { "type": "string", "minLength": 2, "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "authorRole", "message", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Catatan aktivitas keamanan akun pengguna.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "maxLength": 80 },
+        "detail": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "action", "detail", "createdAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "Notifikasi untuk pengguna.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 100 },
+        "body": { "type": "string", "maxLength": 280 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "body", "read", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil dan saldo wallet internal pengguna (PII terbatas untuk pemilik dan admin)."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Daftar penanda admin terverifikasi."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PlatformSettings" },
+      "description": "Pengaturan global platform (dokumen platform)."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/NokosOrder" },
+      "description": "Pesanan nomor virtual OTP pengguna."
+    },
+    "/deposits/{depositId}": {
+      "schema": { "$ref": "#/entities/DepositRecord" },
+      "description": "Tagihan dan riwayat deposit QRIS BuyNokos."
+    },
+    "/walletLedger/{entryId}": {
+      "schema": { "$ref": "#/entities/WalletLedgerEntry" },
+      "description": "Mutasi saldo wallet internal yang immutable."
+    },
+    "/referralBonuses/{bonusId}": {
+      "schema": { "$ref": "#/entities/ReferralBonus" },
+      "description": "Riwayat bonus referral."
+    },
+    "/tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Tiket bantuan pelanggan."
+    },
+    "/tickets/{ticketId}/replies/{replyId}": {
+      "schema": { "$ref": "#/entities/TicketReply" },
+      "description": "Balasan tiket bantuan (Master Gate ke parent ticket)."
+    },
+    "/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Log aktivitas akun."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "Notifikasi akun pengguna."
+    }
+  }
+}

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BitNokos — Marketplace Nomor Virtual OTP</title>
+    <meta
+      name="description"
+      content="BitNokos adalah platform nomor virtual OTP untuk verifikasi akun digital yang cepat, aman, dan transparan dengan pemantauan real-time serta auto-refund."
+    />
+    <meta property="og:title" content="BitNokos — Marketplace Nomor Virtual OTP" />
+    <meta
+      property="og:description"
+      content="BitNokos adalah platform nomor virtual OTP untuk verifikasi akun digital yang cepat, aman, dan transparan dengan pemantauan real-time serta auto-refund."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link
+      rel="icon"
+      type="image/png"
+      href="/assets/aistudio/file_0000000058ec920bba46fc897ef88f3d_af315dca.png"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('bitnokos-theme');
+          if (t === 'light') {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.style.colorScheme = 'light';
+          } else {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+          }
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
+  </head>
+  <body class="bg-[#F4F6F9] text-[#0C0F14] dark:bg-[#07080B] dark:text-[#F4F6FA] antialiased selection:bg-[#F7931A]/25 selection:text-[#F7931A]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

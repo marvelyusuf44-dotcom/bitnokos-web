@@ -1,0 +1,401 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global Hardened Primitives ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwnerUid(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'marvelyusuf44@gmail.com'
+      );
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() >= 5 && email.size() <= 160 && email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    // ---- Entity Validation Blueprints ----
+    function isValidUserProfile(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        isValidEmail(data.email) &&
+        data.role in ['customer', 'admin'] &&
+        data.status in ['active', 'suspended'] &&
+        data.balance is number && data.balance >= 0 && data.balance <= 1000000000 &&
+        data.bonusBalance is number && data.bonusBalance >= 0 && data.bonusBalance <= 1000000000 &&
+        data.referralCode is string && data.referralCode.size() >= 3 && data.referralCode.size() <= 32 &&
+        data.referralCode.matches('^[A-Z0-9\\-]+$') &&
+        (!('referredBy' in data) || data.referredBy == null || (data.referredBy is string && data.referredBy.size() <= 128)) &&
+        data.language in ['id', 'en'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMarker(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isValidEmail(data.email) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSettings(data) {
+      return data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 40 &&
+        (!('announcement' in data) || (data.announcement is string && data.announcement.size() <= 300)) &&
+        data.telegramSupport is string && data.telegramSupport.size() >= 1 && data.telegramSupport.size() <= 64 &&
+        data.maintenanceMode is bool &&
+        data.markupType in ['percentage', 'fixed'] &&
+        data.markupValue is number && data.markupValue >= 0 && data.markupValue <= 1000000 &&
+        data.referralEnabled is bool &&
+        data.referralBonusType in ['percentage', 'fixed'] &&
+        data.referralBonusValue is number && data.referralBonusValue >= 0 && data.referralBonusValue <= 1000000 &&
+        data.referralMinDeposit is number && data.referralMinDeposit >= 0 && data.referralMinDeposit <= 50000000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.supplierOrderId is string && data.supplierOrderId.size() <= 128 &&
+        data.provider is string && data.provider.size() <= 40 &&
+        data.serviceCode is string && data.serviceCode.size() <= 64 &&
+        data.serviceName is string && data.serviceName.size() <= 100 &&
+        data.countryCode is string && data.countryCode.size() <= 64 &&
+        data.countryName is string && data.countryName.size() <= 80 &&
+        data.operatorCode is string && data.operatorCode.size() <= 64 &&
+        data.operatorName is string && data.operatorName.size() <= 80 &&
+        data.phoneNumber is string && data.phoneNumber.size() <= 32 &&
+        (!('otpCode' in data) || data.otpCode == null || (data.otpCode is string && data.otpCode.size() <= 24)) &&
+        data.basePrice is number && data.basePrice >= 0 &&
+        data.markupAmount is number && data.markupAmount >= 0 &&
+        data.totalPrice is number && data.totalPrice >= 0 &&
+        data.status in ['active', 'completed', 'cancelled', 'expired'] &&
+        data.canResend is bool &&
+        data.canCancel is bool &&
+        (!('expiresAt' in data) || (data.expiresAt is string && data.expiresAt.size() <= 64)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDeposit(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.orderId is string && data.orderId.size() >= 1 && data.orderId.size() <= 128 &&
+        data.orderId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.amount is number && data.amount > 0 && data.amount <= 50000000 &&
+        data.feeAmount is number && data.feeAmount >= 0 && data.feeAmount <= 5000000 &&
+        data.payAmount is number && data.payAmount >= data.amount && data.payAmount <= 55000000 &&
+        (!('qrImage' in data) || data.qrImage == null || (data.qrImage is string && data.qrImage.size() <= 50000)) &&
+        data.method == 'QRIS' &&
+        data.provider == 'buynokos' &&
+        data.status in ['pending', 'completed', 'expired', 'cancelled', 'failed'] &&
+        (!('expiredAt' in data) || data.expiredAt == null || (data.expiredAt is string && data.expiredAt.size() <= 64)) &&
+        data.credited is bool &&
+        (!('creditedSource' in data) || data.creditedSource in ['webhook', 'status_poll', 'none']) &&
+        data.verifiedByWebhook is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTicket(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isValidEmail(data.userEmail) &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80 &&
+        data.subject is string && data.subject.size() >= 4 && data.subject.size() <= 120 &&
+        data.category in ['order', 'deposit', 'referral', 'account', 'other'] &&
+        data.message is string && data.message.size() >= 10 && data.message.size() <= 1500 &&
+        data.status in ['open', 'answered', 'closed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTicketReply(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+        data.authorId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        data.authorRole in ['customer', 'admin'] &&
+        data.message is string && data.message.size() >= 2 && data.message.size() <= 1500 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidActivity(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 80 &&
+        data.detail is string && data.detail.size() <= 240 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.body is string && data.body.size() <= 280 &&
+        data.read is bool &&
+        data.createdAt is timestamp;
+    }
+
+    // ---- Users (PII Isolated: Owner or Admin Only) ----
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwnerUid(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isOwnerUid(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().keys().hasAll(['uid', 'name', 'email', 'role', 'status', 'balance', 'bonusBalance', 'referralCode', 'language', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['uid', 'name', 'email', 'role', 'status', 'balance', 'bonusBalance', 'referralCode', 'referredBy', 'language', 'createdAt', 'updatedAt']) &&
+        incoming().uid == request.auth.uid &&
+        incoming().role == 'customer' &&
+        incoming().status == 'active' &&
+        incoming().balance == 0 &&
+        incoming().bonusBalance == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isOwnerUid(userId) &&
+            incoming().role == existing().role &&
+            incoming().status == existing().status &&
+            incoming().balance == existing().balance &&
+            incoming().bonusBalance == existing().bonusBalance &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'language', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // ---- Admins Allowlist ----
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwnerUid(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() &&
+        isValidId(uid) &&
+        isAdmin() &&
+        isValidAdminMarker(incoming()) &&
+        incoming().keys().hasAll(['uid', 'email', 'createdAt']) &&
+        incoming().keys().hasOnly(['uid', 'email', 'createdAt']) &&
+        incoming().uid == uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // ---- Platform Settings ----
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'platform';
+      allow list: if false;
+      allow create, update: if isAdmin() &&
+        isValidId(settingId) &&
+        settingId == 'platform' &&
+        isValidSettings(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // ---- Orders (Read-only for customers/admins; creation restricted to admin/verified server) ----
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isAdmin() &&
+        isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // ---- Deposits (Owner can create pending uncredited invoice only; terminal locked) ----
+    match /deposits/{depositId} {
+      allow get: if isValidId(depositId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() &&
+        isValidId(depositId) &&
+        isValidDeposit(incoming()) &&
+        incoming().keys().hasAll(['userId', 'orderId', 'amount', 'feeAmount', 'payAmount', 'method', 'provider', 'status', 'credited', 'verifiedByWebhook', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'orderId', 'amount', 'feeAmount', 'payAmount', 'qrImage', 'method', 'provider', 'status', 'expiredAt', 'credited', 'creditedSource', 'verifiedByWebhook', 'createdAt', 'updatedAt']) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().credited == false &&
+        incoming().verifiedByWebhook == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(depositId) &&
+        isValidDeposit(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().orderId == existing().orderId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            existing().userId == request.auth.uid &&
+            existing().status == 'pending' &&
+            incoming().status in ['expired', 'cancelled'] &&
+            incoming().credited == false &&
+            incoming().verifiedByWebhook == false &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // ---- Wallet Ledger (Immutable) ----
+    match /walletLedger/{entryId} {
+      allow get: if isValidId(entryId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    // ---- Referral Bonuses (Read-only) ----
+    match /referralBonuses/{bonusId} {
+      allow get: if isValidId(bonusId) && isSignedIn() && (existing().referrerUserId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().referrerUserId == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    // ---- Support Tickets & Master-Gated Replies ----
+    match /tickets/{ticketId} {
+      allow get: if isValidId(ticketId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() &&
+        isValidId(ticketId) &&
+        isValidTicket(incoming()) &&
+        incoming().keys().hasAll(['userId', 'userEmail', 'userName', 'subject', 'category', 'message', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'userEmail', 'userName', 'subject', 'category', 'message', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(ticketId) &&
+        isValidTicket(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            existing().userId == request.auth.uid &&
+            existing().status != 'closed' &&
+            incoming().status == 'open' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+
+      match /replies/{replyId} {
+        allow get: if isValidId(ticketId) && isValidId(replyId) && isSignedIn() && (
+          get(/databases/$(database)/documents/tickets/$(ticketId)).data.userId == request.auth.uid ||
+          isAdmin()
+        );
+        allow list: if isSignedIn() && (
+          get(/databases/$(database)/documents/tickets/$(ticketId)).data.userId == request.auth.uid ||
+          isAdmin()
+        );
+        allow create: if isVerified() &&
+          isValidId(ticketId) &&
+          isValidId(replyId) &&
+          isValidTicketReply(incoming()) &&
+          incoming().keys().hasAll(['authorId', 'authorName', 'authorRole', 'message', 'createdAt']) &&
+          incoming().keys().hasOnly(['authorId', 'authorName', 'authorRole', 'message', 'createdAt']) &&
+          incoming().authorId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/tickets/$(ticketId)) &&
+          get(/databases/$(database)/documents/tickets/$(ticketId)).data.status != 'closed' && (
+            (isAdmin() && incoming().authorRole == 'admin') ||
+            (
+              get(/databases/$(database)/documents/tickets/$(ticketId)).data.userId == request.auth.uid &&
+              incoming().authorRole == 'customer'
+            )
+          );
+        allow update, delete: if false;
+      }
+    }
+
+    // ---- Activity Logs (Append-only) ----
+    match /activities/{activityId} {
+      allow get: if isValidId(activityId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isVerified() &&
+        isValidId(activityId) &&
+        isValidActivity(incoming()) &&
+        incoming().keys().hasAll(['userId', 'action', 'detail', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'action', 'detail', 'createdAt']) &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // ---- Notifications ----
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isAdmin() &&
+        isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().title == existing().title &&
+        incoming().body == existing().body &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().read == true &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if false;
+    }
+  }
+}

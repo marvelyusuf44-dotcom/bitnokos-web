@@ -1,0 +1,398 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-brand-orange: #F7931A;
+  --color-brand-orange-hover: #E07F0B;
+  --color-brand-orange-soft: #FFF6EB;
+  --color-brand-obsidian: #07080B;
+  --color-brand-obsidian-card: #0F1218;
+  --color-brand-obsidian-elevated: #141923;
+  --color-brand-obsidian-line: #1F2633;
+  --color-brand-charcoal: #0C0F14;
+  --color-brand-gray-light: #F4F6F9;
+  --color-brand-gray-border: #E2E6EE;
+  --color-brand-gray-muted: #7C8596;
+  --color-brand-gray-text: #525B6B;
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --ease-elegant: cubic-bezier(0.16, 1, 0.3, 1);
+  --bn-bg: #F4F6F9;
+  --bn-bg-elevated: #FFFFFF;
+  --bn-surface: #FFFFFF;
+  --bn-surface-muted: #ECEFF4;
+  --bn-border: #E2E6EE;
+  --bn-border-strong: #CBD2DF;
+  --bn-text: #0C0F14;
+  --bn-text-secondary: #525B6B;
+  --bn-text-muted: #7C8596;
+}
+
+.dark {
+  --bn-bg: #07080B;
+  --bn-bg-elevated: #0C0F15;
+  --bn-surface: #0F1218;
+  --bn-surface-muted: #151B26;
+  --bn-border: #1F2633;
+  --bn-border-strong: #2C3546;
+  --bn-text: #F4F6FA;
+  --bn-text-secondary: #9CA6B8;
+  --bn-text-muted: #778298;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--bn-text);
+    background-color: var(--bn-bg);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    color: var(--bn-text);
+    background-color: var(--bn-bg);
+    transition: background-color 220ms var(--ease-elegant), color 220ms var(--ease-elegant);
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Precision Blockchain & Bitcoin Architectural Surface System (Light + Dark) */
+.bn-tech-grid {
+  background-color: var(--bn-bg-elevated);
+  background-image:
+    linear-gradient(to right, rgba(12, 15, 20, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(12, 15, 20, 0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.dark .bn-tech-grid {
+  background-color: #090B10;
+  background-image:
+    radial-gradient(60% 50% at 50% 0%, rgba(247, 147, 26, 0.08) 0%, rgba(247, 147, 26, 0) 70%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 100% 100%, 40px 40px, 40px 40px;
+}
+
+/* Hero surface adapts cleanly between Frost Light and Obsidian Blockchain Dark */
+.bn-hero-surface {
+  position: relative;
+  background-color: #F6F7FA;
+  background-image:
+    radial-gradient(55% 75% at 76% 24%, rgba(247, 147, 26, 0.14) 0%, rgba(247, 147, 26, 0) 64%),
+    radial-gradient(45% 60% at 10% 80%, rgba(12, 15, 20, 0.05) 0%, rgba(12, 15, 20, 0) 70%),
+    linear-gradient(to right, rgba(12, 15, 20, 0.038) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(12, 15, 20, 0.038) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+}
+
+.dark .bn-hero-surface {
+  background-color: #07080B;
+  background-image:
+    radial-gradient(58% 78% at 74% 26%, rgba(247, 147, 26, 0.2) 0%, rgba(247, 147, 26, 0) 62%),
+    radial-gradient(48% 58% at 12% 84%, rgba(247, 147, 26, 0.08) 0%, rgba(247, 147, 26, 0) 66%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.032) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.032) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+}
+
+/* Kept for compatibility where a dedicated dark vault showcase is always intended */
+.bn-hero-obsidian {
+  position: relative;
+  background-color: #07080B;
+  background-image:
+    radial-gradient(65% 80% at 78% 18%, rgba(247, 147, 26, 0.19) 0%, rgba(247, 147, 26, 0) 62%),
+    radial-gradient(50% 60% at 15% 85%, rgba(247, 147, 26, 0.08) 0%, rgba(247, 147, 26, 0) 65%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+}
+
+/* Sidebar adapts between Crisp Architectural Light and Obsidian Vault Dark */
+.bn-sidebar-obsidian {
+  background-color: #FFFFFF;
+  background-image:
+    radial-gradient(120% 35% at 0% 0%, rgba(247, 147, 26, 0.08) 0%, rgba(247, 147, 26, 0) 65%);
+  border-right: 1px solid #E2E6EE;
+}
+
+.dark .bn-sidebar-obsidian {
+  background-color: #0A0C11;
+  background-image:
+    radial-gradient(120% 42% at 0% 0%, rgba(247, 147, 26, 0.12) 0%, rgba(247, 147, 26, 0) 65%),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 44px;
+  border-right: 1px solid #1C2230;
+}
+
+/* Precision focal vault card (intentionally rich obsidian hardware anchor in both themes) */
+.bn-vault-card {
+  position: relative;
+  background-color: #0B0E14;
+  background-image:
+    radial-gradient(110% 90% at 100% 0%, rgba(247, 147, 26, 0.2) 0%, rgba(247, 147, 26, 0) 58%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.034) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.034) 1px, transparent 1px);
+  background-size: 100% 100%, 28px 28px, 28px 28px;
+  border: 1px solid #202735;
+  color: #F5F7FA;
+}
+
+.bn-vault-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(247, 147, 26, 0) 0%, rgba(247, 147, 26, 0.85) 50%, rgba(247, 147, 26, 0) 100%);
+  pointer-events: none;
+}
+
+/* Adaptive interactive glass console panel */
+.bn-console-glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(244, 246, 250, 0.96) 100%);
+  border: 1px solid rgba(12, 15, 20, 0.09);
+  box-shadow:
+    0 24px 56px -24px rgba(12, 15, 20, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(18px);
+}
+
+.dark .bn-console-glass {
+  background: linear-gradient(180deg, rgba(18, 22, 31, 0.92) 0%, rgba(9, 11, 16, 0.96) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 32px 72px -24px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(18px);
+}
+
+.bn-otp-vault {
+  background-color: #0D1017;
+  background-image:
+    radial-gradient(100% 120% at 50% 0%, rgba(247, 147, 26, 0.18) 0%, rgba(247, 147, 26, 0) 65%);
+  border: 1px solid #222938;
+}
+
+.bn-amber-glow {
+  box-shadow: 0 14px 32px -12px rgba(247, 147, 26, 0.52);
+}
+
+.bn-light-panel {
+  background-color: #FFFFFF;
+  border: 1px solid #E2E6EE;
+  box-shadow: 0 1px 3px rgba(12, 15, 20, 0.04);
+}
+
+.dark .bn-light-panel {
+  background-color: #0F1218;
+  border: 1px solid #1E2534;
+  box-shadow: 0 16px 36px -26px rgba(0, 0, 0, 0.92), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+
+/* Precision tech-grid canvas behind Dashboard workspaces */
+.bn-workspace-canvas {
+  background-color: #F4F6F9;
+  background-image:
+    radial-gradient(60% 320px at 50% 0%, rgba(247, 147, 26, 0.08) 0%, rgba(247, 147, 26, 0) 75%),
+    linear-gradient(to right, rgba(12, 15, 20, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(12, 15, 20, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 36px 36px, 36px 36px;
+}
+
+.dark .bn-workspace-canvas {
+  background-color: #07090D;
+  background-image:
+    radial-gradient(65% 380px at 50% 0%, rgba(247, 147, 26, 0.09) 0%, rgba(247, 147, 26, 0) 72%),
+    radial-gradient(45% 320px at 90% 80%, rgba(247, 147, 26, 0.04) 0%, rgba(247, 147, 26, 0) 75%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.024) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+}
+
+/* Premium dashboard KPI & bento card with subtle illuminated top edge */
+.bn-metric-card {
+  position: relative;
+  overflow: hidden;
+  background-color: #FFFFFF;
+  border: 1px solid #E2E6EE;
+  box-shadow: 0 2px 8px -4px rgba(12, 15, 20, 0.07);
+}
+
+.dark .bn-metric-card {
+  background: linear-gradient(180deg, #121722 0%, #0D1017 100%);
+  border: 1px solid #1F2737;
+  box-shadow: 0 18px 38px -24px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.dark .bn-metric-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(247, 147, 26, 0) 0%, rgba(247, 147, 26, 0.35) 50%, rgba(247, 147, 26, 0) 100%);
+  pointer-events: none;
+}
+
+/* Unified calm & elegant motion system (compositor-only) */
+@keyframes bn-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bn-panel {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bn-modal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes bn-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes bn-drawer-left {
+  from {
+    opacity: 0.7;
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.anim-enter {
+  animation: bn-enter 520ms var(--ease-elegant) both;
+}
+
+.anim-panel {
+  animation: bn-panel 240ms var(--ease-elegant) both;
+}
+
+.anim-modal {
+  animation: bn-modal 220ms var(--ease-elegant) both;
+}
+
+.anim-backdrop {
+  animation: bn-fade 180ms ease-out both;
+}
+
+.anim-drawer {
+  animation: bn-drawer-left 260ms var(--ease-elegant) both;
+}
+
+/* Scroll reveal */
+.anim-reveal {
+  opacity: 0;
+  transform: translate3d(0, 16px, 0);
+  transition:
+    opacity 600ms var(--ease-elegant),
+    transform 600ms var(--ease-elegant);
+  will-change: opacity, transform;
+}
+
+.anim-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Smooth FAQ / expandable accordion */
+.anim-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 280ms var(--ease-elegant),
+    opacity 240ms var(--ease-elegant);
+}
+
+.anim-accordion[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.anim-accordion-inner {
+  overflow: hidden;
+}
+
+/* Refined interactive micro-interactions */
+.card-hover {
+  transition:
+    transform 190ms var(--ease-elegant),
+    box-shadow 190ms var(--ease-elegant),
+    border-color 190ms var(--ease-elegant),
+    background-color 190ms var(--ease-elegant);
+}
+
+.card-hover:hover {
+  transform: translate3d(0, -1.5px, 0);
+  box-shadow: 0 14px 32px -18px rgba(12, 15, 20, 0.24);
+}
+
+.dark .card-hover:hover {
+  box-shadow: 0 16px 36px -18px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(247, 147, 26, 0.16);
+}
+
+.btn-press {
+  transition:
+    transform 150ms var(--ease-elegant),
+    background-color 180ms var(--ease-elegant),
+    border-color 180ms var(--ease-elegant),
+    color 180ms var(--ease-elegant),
+    box-shadow 180ms var(--ease-elegant);
+}
+
+.btn-press:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .anim-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
