@@ -190,8 +190,20 @@ export function CustomerDashboard({
   }, [loadSummary]);
 
   async function markAllRead() {
+    setSummary((prev) =>
+      prev
+        ? {
+            ...prev,
+            stats: { ...prev.stats, unreadNotifications: 0 },
+            notifications: prev.notifications.map((n) => ({ ...n, read: true })),
+          }
+        : prev,
+    );
     try {
-      await markAllFirestoreNotificationsRead(user.id);
+      await Promise.all([
+        apiRequest('/api/notifications/read-all', { method: 'POST' }).catch(() => null),
+        markAllFirestoreNotificationsRead(user.id).catch(() => null),
+      ]);
       await loadSummary();
     } catch {
       // ignore
@@ -443,14 +455,14 @@ export function CustomerDashboard({
               </button>
 
               {notifOpen && (
-                <div className="anim-modal absolute right-0 mt-2 w-80 max-w-[90vw] rounded-2xl border border-[#E2E6EE] bg-[#FFFFFF] dark:border-[#1F2633] dark:bg-[#0F1218] shadow-xl z-40">
-                  <div className="flex items-center justify-between border-b border-[#E2E6EE] dark:border-[#1F2633] px-4 py-3">
+                <div className="anim-modal absolute right-0 mt-2 w-80 max-w-[90vw] rounded-2xl border border-[#E2E6EE] bg-[#FFFFFF] dark:border-[#1F2633] dark:bg-[#0F1218] shadow-xl z-50">
+                  <div className="flex items-center justify-between gap-2 border-b border-[#E2E6EE] dark:border-[#1F2633] px-4 py-2.5">
                     <span className="text-xs font-semibold text-[#0C0F14] dark:text-white">{t.shell.notifications}</span>
                     {unreadCount > 0 && (
                       <button
                         type="button"
                         onClick={markAllRead}
-                        className="text-[11px] font-semibold text-[#F7931A] hover:underline cursor-pointer"
+                        className="rounded-md px-2 py-1 text-[11px] font-semibold text-[#F7931A] hover:bg-[#F7931A]/10 active:bg-[#F7931A]/20 cursor-pointer"
                       >
                         {t.shell.markAllRead}
                       </button>

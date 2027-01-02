@@ -348,12 +348,9 @@ export function LandingPage({ config, onNavigateAuth }: LandingPageProps) {
                         Kotak OTP BitNokos
                       </p>
                       <p className="mt-0.5 text-[11px] text-[#525B6B] dark:text-[#9CA6B8]">
-                        Pratinjau interaktif alur pemesanan &amp; kode masuk
+                        Alur pemesanan &amp; penerimaan kode OTP masuk
                       </p>
                     </div>
-                    <span className="font-mono text-[11px] font-semibold text-[#C96F06] dark:text-[#F7931A]">
-                      Pratinjau
-                    </span>
                   </div>
 
                   {/* Interactive Service Selector */}
