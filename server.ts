@@ -1031,8 +1031,8 @@ async function startServer() {
     const feeValue = Number.isFinite(feeValueRaw) && feeValueRaw > 0 ? feeValueRaw : 0;
     const rawInstructions = (settings.manualInstructions ?? '').trim();
     const cleanInstructions =
-      !rawInstructions || /3 digit kode unik/i.test(rawInstructions)
-        ? 'Transfer sesuai total tagihan yang tertera lalu klik "Saya Sudah Transfer" agar saldo cepat dikonfirmasi admin.'
+      !rawInstructions || /3 digit kode unik|dikonfirmasi admin|verifikasi admin/i.test(rawInstructions)
+        ? 'Transfer sesuai total tagihan yang tertera lalu klik "Saya Sudah Transfer" dan cek status pembayaran.'
         : rawInstructions;
     return {
       configured: Boolean(danaNumber || qrisImage),
@@ -1493,7 +1493,7 @@ async function startServer() {
       store,
       req.authUser!.id,
       'Konfirmasi Transfer Deposit',
-      `Order ${deposit.orderId} · menunggu verifikasi admin${senderNote ? ` · catatan: ${senderNote}` : ''}`,
+      `Order ${deposit.orderId} · pembayaran sedang diproses${senderNote ? ` · catatan: ${senderNote}` : ''}`,
     );
     saveStore(store);
     notifyAdminDepositConfirmed(store.settings, deposit, {

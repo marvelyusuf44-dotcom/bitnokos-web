@@ -91,7 +91,7 @@ const DEFAULT_SETTINGS: PlatformSettings = {
   manualExpiryMinutes: 60,
   manualFeeType: 'percentage',
   manualFeeValue: 0,
-  manualInstructions: 'Transfer sesuai total tagihan yang tertera lalu klik "Saya Sudah Transfer" agar saldo cepat dikonfirmasi admin.',
+  manualInstructions: 'Transfer sesuai total tagihan yang tertera lalu klik "Saya Sudah Transfer" dan cek status pembayaran.',
   telegramAdminChatId: '',
   telegramChannelId: '',
   telegramNotifyAdminDeposit: true,
@@ -372,7 +372,7 @@ export function AdminDashboard({ user, onBackCustomer, onLogout }: AdminDashboar
         `/api/admin/deposits/${encodeURIComponent(orderId)}/approve`,
         {
           method: 'POST',
-          body: JSON.stringify({ adminNote: 'Mutasi DANA/QRIS terverifikasi admin' }),
+          body: JSON.stringify({ adminNote: 'Pembayaran telah terkonfirmasi' }),
         },
       );
       flash(
