@@ -458,8 +458,8 @@ export function DepositView({ user, lang, onBalanceUpdated }: DepositViewProps) 
       setFeedback({
         type: 'success',
         text: isEn
-          ? 'Transfer confirmation sent! Admin will check your DANA / QRIS payment and credit your balance shortly.'
-          : 'Konfirmasi transfer terkirim! Admin akan segera memeriksa mutasi DANA / QRIS dan menambahkan saldo Anda.',
+          ? 'Payment confirmation received! Please check status periodically while your payment is being processed.'
+          : 'Konfirmasi pembayaran diterima! Silakan cek status secara berkala sementara pembayaran Anda diproses.',
       });
     } catch (err) {
       setFeedback({
@@ -571,12 +571,12 @@ export function DepositView({ user, lang, onBalanceUpdated }: DepositViewProps) 
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#F7931A]" />
             <div className="min-w-0 space-y-1">
               <h2 className="text-sm font-semibold text-[#171717] dark:text-[#F4F6FA]">
-                {isEn ? 'Transfer Destination Not Configured' : 'Tujuan Transfer Belum Diatur Admin'}
+                {isEn ? 'Payment Method Temporarily Unavailable' : 'Metode Pembayaran Belum Tersedia'}
               </h2>
               <p className="text-xs leading-relaxed text-[#595959] dark:text-[#9CA6B8]">
                 {isEn
-                  ? 'The administrator is still setting up the DANA number or QRIS image. Please try again shortly or contact support.'
-                  : 'Admin sedang melengkapi nomor DANA atau gambar QRIS penerima. Silakan coba beberapa saat lagi atau hubungi support.'}
+                  ? 'Payment destination is currently being prepared. Please try again shortly or contact support.'
+                  : 'Tujuan pembayaran sedang disiapkan. Silakan coba beberapa saat lagi atau hubungi support.'}
               </p>
             </div>
           </div>
@@ -656,8 +656,8 @@ export function DepositView({ user, lang, onBalanceUpdated }: DepositViewProps) 
                     }${
                       (Number(manualConfig?.feeValue) || 0) > 0
                         ? isEn
-                          ? ' · fast admin verification'
-                          : ' · verifikasi admin cepat'
+                          ? ' · fast processing'
+                          : ' · proses cepat'
                         : isEn
                           ? ' with no admin fee'
                           : ' tanpa biaya admin'
@@ -834,8 +834,8 @@ export function DepositView({ user, lang, onBalanceUpdated }: DepositViewProps) 
             {depositMode === 'manual'
               ? manualConfig?.instructions ??
                 (isEn
-                  ? 'Transfer the exact total shown, then click "I Have Transferred" so admin can verify quickly.'
-                  : 'Transfer sesuai total tagihan yang tertera lalu klik "Saya Sudah Transfer" agar saldo cepat dikonfirmasi admin.')
+                  ? 'Transfer the exact total shown, then click "I Have Transferred" and check status.'
+                  : 'Transfer sesuai total tagihan yang tertera lalu klik "Saya Sudah Transfer" dan cek status pembayaran.')
               : isEn
                 ? 'The exact payable amount (including fees & unique verification code if any) will appear on the QRIS invoice.'
                 : 'Nominal bayar pasti (termasuk biaya layanan & kode unik verifikasi otomatis bila ada) akan ditampilkan pada tagihan QRIS setelah tombol ditekan.'}
@@ -853,8 +853,8 @@ export function DepositView({ user, lang, onBalanceUpdated }: DepositViewProps) 
               : depositMode === 'manual'
                 ? !canCreateManual
                   ? isEn
-                    ? 'Waiting for Admin Setup'
-                    : 'Menunggu Pengaturan Admin'
+                    ? 'Payment Not Available'
+                    : 'Pembayaran Belum Tersedia'
                   : isEn
                     ? `Create ${manualChannel} Invoice`
                     : `Buat Tagihan ${manualChannel}`
@@ -876,8 +876,8 @@ export function DepositView({ user, lang, onBalanceUpdated }: DepositViewProps) 
             <span>
               {depositMode === 'manual'
                 ? isEn
-                  ? 'After transferring the exact amount, click "I Have Transferred" and your balance will be credited once verified by admin.'
-                  : 'Setelah transfer sesuai nominal tepat, klik "Saya Sudah Transfer" dan saldo akan masuk ke akun Anda segera setelah dikonfirmasi admin.'
+                  ? 'After transferring the exact total, click "I Have Transferred" and check status to track your balance.'
+                  : 'Setelah transfer sesuai nominal tepat, klik "Saya Sudah Transfer" lalu pantau status pembayaran hingga saldo masuk.'
                 : isEn
                   ? 'Your balance will be credited automatically once the payment is verified.'
                   : 'Saldo akan masuk otomatis satu kali ke akun BitNokos Anda segera setelah pembayaran terverifikasi oleh sistem.'}
@@ -1020,8 +1020,8 @@ export function DepositView({ user, lang, onBalanceUpdated }: DepositViewProps) 
                     <span className="mt-1 block text-[11px] text-[#737373]">
                       {activeDeposit.provider === 'manual'
                         ? isEn
-                          ? 'Transfer the exact total shown so admin can verify your payment quickly.'
-                          : 'Transfer sesuai total tagihan agar admin cepat memverifikasi pembayaran Anda.'
+                          ? 'Transfer the exact total shown so your payment can be processed quickly.'
+                          : 'Transfer sesuai total tagihan agar pembayaran Anda cepat diproses.'
                         : isEn
                           ? 'Pay the exact amount so your balance is credited automatically.'
                           : 'Bayar sesuai angka persis agar saldo masuk otomatis tanpa kendala.'}
@@ -1031,11 +1031,11 @@ export function DepositView({ user, lang, onBalanceUpdated }: DepositViewProps) 
                   {activeDeposit.provider === 'manual' && (
                     <div className="w-full space-y-2.5">
                       {activeDeposit.customerConfirmedAt ? (
-                        <div className="rounded-lg border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/12 px-4 py-3 text-center text-xs text-emerald-900">
+                        <div className="rounded-lg border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/12 px-4 py-3 text-center text-xs text-emerald-900 dark:text-emerald-200">
                           {isEn ? (
-                            <><strong>Confirmation sent.</strong> Waiting for admin to verify your transfer.</>
+                            <><strong>Confirmation received.</strong> Your payment is being processed — tap Check Status anytime.</>
                           ) : (
-                            <><strong>Konfirmasi terkirim.</strong> Menunggu admin memverifikasi mutasi DANA / QRIS Anda.</>
+                            <><strong>Konfirmasi diterima.</strong> Pembayaran sedang diproses — silakan cek status secara berkala.</>
                           )}
                         </div>
                       ) : (
@@ -1195,8 +1195,8 @@ export function DepositView({ user, lang, onBalanceUpdated }: DepositViewProps) 
                   <span className="text-[11px] text-[#595959] dark:text-[#9CA6B8]">
                     {activeDeposit.provider === 'manual'
                       ? isEn
-                        ? 'Status updates automatically once approved by admin.'
-                        : 'Status diperbarui otomatis saat admin menyetujui.'
+                        ? 'Tap Check Status to refresh your payment status.'
+                        : 'Klik Cek Status untuk memperbarui status pembayaran.'
                       : isEn
                         ? 'Auto-checking every 5 seconds.'
                         : 'Pengecekan otomatis setiap 5 detik aktif.'}
@@ -1437,8 +1437,8 @@ export function DepositView({ user, lang, onBalanceUpdated }: DepositViewProps) 
                         <td className="px-5 py-3 text-xs text-[#595959] dark:text-[#9CA6B8]">
                           {l.source === 'admin_manual'
                             ? isEn
-                              ? 'Manual Verification'
-                              : 'Verifikasi Admin'
+                              ? 'Payment Verification'
+                              : 'Verifikasi Pembayaran'
                             : isEn
                               ? 'Automated System'
                               : 'Sistem Otomatis'}

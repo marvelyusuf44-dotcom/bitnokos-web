@@ -27,7 +27,7 @@ function createDefaultSettings(): StoreSchema['settings'] {
     manualExpiryMinutes: 60,
     manualFeeType: 'percentage',
     manualFeeValue: 0,
-    manualInstructions: 'Transfer sesuai total tagihan yang tertera lalu klik "Saya Sudah Transfer" agar saldo cepat dikonfirmasi admin.',
+    manualInstructions: 'Transfer sesuai total tagihan yang tertera lalu klik "Saya Sudah Transfer" dan cek status pembayaran.',
     telegramAdminChatId: '',
     telegramChannelId: '',
     telegramNotifyAdminDeposit: true,
@@ -266,19 +266,19 @@ export function creditDepositAtomically(params: {
     params.source === 'webhook'
       ? 'webhook'
       : params.source === 'admin_manual'
-        ? 'konfirmasi admin'
+        ? 'verifikasi pembayaran'
         : 'status API';
   addActivity(
     store,
     user.id,
-    params.source === 'admin_manual' ? 'Deposit Manual Disetujui' : 'Deposit QRIS Berhasil',
+    'Deposit Berhasil',
     `Order ${deposit.orderId}: saldo internal bertambah Rp ${amountToCredit.toLocaleString('id-ID')} (${sourceLabel})`,
   );
   addNotification(
     store,
     user.id,
-    params.source === 'admin_manual' ? 'Deposit Disetujui Admin' : 'Deposit QRIS Berhasil',
-    `Pembayaran ${deposit.orderId} telah diverifikasi. Saldo internal bertambah Rp ${amountToCredit.toLocaleString('id-ID')}.`,
+    'Deposit Berhasil',
+    `Pembayaran ${deposit.orderId} telah terkonfirmasi. Saldo bertambah Rp ${amountToCredit.toLocaleString('id-ID')}.`,
   );
 
   // Referral bonus credited atomically once
